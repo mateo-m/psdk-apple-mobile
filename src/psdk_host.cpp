@@ -171,9 +171,19 @@ void psdk_pause_audio(void) {
     }
 }
 
+// A start that fails, for example after a call, marks the device
+// disconnected, and OpenAL Soft refuses every later resume. Only a
+// reopen brings it back. A device that was already disconnected keeps
+// its pause through the reopen, so it needs one more resume.
 void psdk_resume_audio(void) {
-    if (pausedAudio) {
-        alcDeviceResumeSOFT(pausedAudio);
-        pausedAudio = nullptr;
+    if (!pausedAudio) {
+        return;
     }
+    alcDeviceResumeSOFT(pausedAudio);
+    ALCint connected = ALC_TRUE;
+    alcGetIntegerv(pausedAudio, ALC_CONNECTED, 1, &connected);
+    if (!connected && alcReopenDeviceSOFT(pausedAudio, nullptr, nullptr)) {
+        alcDeviceResumeSOFT(pausedAudio);
+    }
+    pausedAudio = nullptr;
 }
